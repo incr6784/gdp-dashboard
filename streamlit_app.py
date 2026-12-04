@@ -297,6 +297,14 @@ def place_piece(piece: dict) -> None:
     piece["placed"] = True
 
 
+def update_piece_color(piece_id: str) -> None:
+    selected_color = st.session_state[f"edit_color_{piece_id}"]
+    for part in st.session_state.parts:
+        if part["id"] == piece_id:
+            part["color"] = selected_color
+            return
+
+
 def render_problem_page() -> None:
     habitat = HABITATS[st.session_state.habitat]
     st.markdown(f"### {habitat['icon']} {st.session_state.habitat} 탐험")
@@ -542,6 +550,16 @@ def render_board_page() -> None:
                 list(COLORS),
                 index=list(COLORS).index(piece["color"]),
                 key=f"edit_color_{selected_id}",
+                on_change=update_piece_color,
+                args=(selected_id,),
+            )
+            st.markdown(
+                f'<div style="display:flex;align-items:center;gap:8px;margin-top:-8px">'
+                f'<span style="display:inline-block;width:18px;height:18px;border-radius:50%;'
+                f'background:{COLORS[color]};border:2px solid #ffffff;'
+                f'box-shadow:0 0 0 1px #56858a"></span>'
+                f'<span style="color:#124a50;font-size:.9rem">{color} 색</span></div>',
+                unsafe_allow_html=True,
             )
         piece["x"] = x_position
         piece["y"] = y_position
