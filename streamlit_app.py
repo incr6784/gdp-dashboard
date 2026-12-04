@@ -223,16 +223,6 @@ def render_progress() -> None:
     st.markdown("")
 
 
-def render_ocean_details() -> None:
-    st.markdown(
-        '<div class="ocean-details">'
-        '<span>🐠 물고기 관찰</span><span>🪸 산호 정원</span>'
-        '<span>🫧 떠오르는 기포</span><span>🐚 바닷속 탐사</span>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-
-
 def render_creature_guide() -> None:
     st.markdown("#### 🐚 탐사 생물 도감")
     st.caption("바다 생물의 특징을 아이디어로 살펴보세요. 어떤 도형을 쓸지는 여러분이 정해요!")
@@ -709,7 +699,6 @@ st.markdown(
 
 initialize_state()
 render_progress()
-render_ocean_details()
 
 if st.session_state.habitat is None:
     render_habitat_selection()
