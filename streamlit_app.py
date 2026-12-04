@@ -116,7 +116,7 @@ def format_number(value: float) -> str:
 
 def make_shape_svg(item: dict) -> str:
     cx = item["x"] / 100 * 600
-    cy = item["y"] / 100 * 360
+    cy = (100 - item["y"]) / 100 * 360
     radius = item["radius"] * 5
     color = COLORS[item["color"]]
     shape = item["shape"]
@@ -534,7 +534,7 @@ def render_board_page() -> None:
             )
         with edit_cols[1]:
             y_position = st.slider(
-                "세로 위치",
+                "세로 위치 (숫자가 클수록 위)",
                 5,
                 95,
                 int(piece["y"]),
