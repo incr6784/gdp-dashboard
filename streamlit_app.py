@@ -305,6 +305,14 @@ def update_piece_color(piece_id: str) -> None:
             return
 
 
+def update_piece_value(piece_id: str, field: str) -> None:
+    value = st.session_state[f"edit_{field}_{piece_id}"]
+    for part in st.session_state.parts:
+        if part["id"] == piece_id:
+            part[field] = value
+            return
+
+
 def render_problem_page() -> None:
     habitat = HABITATS[st.session_state.habitat]
     st.markdown(f"### {habitat['icon']} {st.session_state.habitat} 탐험")
@@ -515,29 +523,35 @@ def render_board_page() -> None:
         piece = placed_by_id[selected_id]
         edit_cols = st.columns(4)
         with edit_cols[0]:
-            x_position = st.slider(
+            st.slider(
                 "가로 위치",
                 5,
                 95,
                 int(piece["x"]),
                 key=f"edit_x_{selected_id}",
+                on_change=update_piece_value,
+                args=(selected_id, "x"),
             )
         with edit_cols[1]:
-            y_position = st.slider(
+            st.slider(
                 "세로 위치 (막대를 오른쪽으로 → 위쪽)",
                 5,
                 95,
                 int(piece["y"]),
                 key=f"edit_y_{selected_id}",
+                on_change=update_piece_value,
+                args=(selected_id, "y"),
             )
         with edit_cols[2]:
-            rotation = st.slider(
+            st.slider(
                 "회전",
                 0,
                 345,
                 int(piece["rotation"]),
                 step=15,
                 key=f"edit_rotation_{selected_id}",
+                on_change=update_piece_value,
+                args=(selected_id, "rotation"),
             )
         with edit_cols[3]:
             color = st.selectbox(
@@ -556,10 +570,6 @@ def render_board_page() -> None:
                 f'<span style="color:#124a50;font-size:.9rem">{color} 색</span></div>',
                 unsafe_allow_html=True,
             )
-        piece["x"] = x_position
-        piece["y"] = y_position
-        piece["rotation"] = rotation
-        piece["color"] = color
         if st.button("선택한 도형 삭제하고 보관함에 돌려놓기"):
             piece["placed"] = False
             st.rerun()
