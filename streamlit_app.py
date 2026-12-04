@@ -45,6 +45,23 @@ HABITATS = {
         "background": "#c8f0dc",
     },
 }
+HABITAT_CREATURES = {
+    "심해": [
+        ("🐟", "초롱아귀", "빛나는 미끼로 어두운 바다에서 먹이를 유인해요."),
+        ("🦑", "대왕오징어", "큰 눈으로 희미한 빛을 살펴요."),
+        ("🐙", "덤보문어", "부드러운 지느러미로 깊은 바닷속을 움직여요."),
+    ],
+    "해협": [
+        ("🐠", "빨판고기", "배의 빨판으로 바위에 단단히 붙어요."),
+        ("🐟", "연어", "힘찬 꼬리로 센 물살을 헤엄쳐요."),
+        ("🦀", "바위게", "바위틈을 붙잡고 물살을 견뎌요."),
+    ],
+    "산호초": [
+        ("🐠", "흰동가리", "산호 사이에 숨어 포식자를 피해요."),
+        ("🐡", "나비고기", "화려한 무늬로 산호 사이에 섞여요."),
+        ("🐙", "문어", "주변에 맞춰 몸의 색과 무늬를 바꿔요."),
+    ],
+}
 
 
 def initialize_state() -> None:
@@ -192,7 +209,11 @@ def render_progress() -> None:
     labels = ["서식지 선택", "부품 선택·문제 풀이", "생물 조립", "완성·공유"]
     cols = st.columns(4)
     for index, (column, label) in enumerate(zip(cols, labels)):
-        style = "background:#c9eee1;color:#154e42;" if index <= current else "background:#f3faf6;color:#648178;"
+        style = (
+            "background:#c8fff0;color:#07574c;border:2px solid #6be0bc;"
+            if index <= current
+            else "background:#0d4960;color:#d4f4f4;border:1px solid #28758a;"
+        )
         with column:
             st.markdown(
                 f'<div style="text-align:center;padding:12px 6px;border-radius:16px;'
@@ -200,6 +221,17 @@ def render_progress() -> None:
                 unsafe_allow_html=True,
             )
     st.markdown("")
+
+
+def render_creature_guide() -> None:
+    st.markdown("#### 🐚 탐사 생물 도감")
+    st.caption("바다 생물의 특징을 아이디어로 살펴보세요. 어떤 도형을 쓸지는 여러분이 정해요!")
+    columns = st.columns(3)
+    for (emoji, name, feature), column in zip(HABITAT_CREATURES[st.session_state.habitat], columns):
+        with column:
+            with st.container(border=True):
+                st.markdown(f"### {emoji} {name}")
+                st.markdown(feature)
 
 
 def render_habitat_selection() -> None:
@@ -269,6 +301,7 @@ def render_problem_page() -> None:
     habitat = HABITATS[st.session_state.habitat]
     st.markdown(f"### {habitat['icon']} {st.session_state.habitat} 탐험")
     st.info(f"**설계 미션:** {habitat['mission']} 모양과 도형 조합은 여러분이 직접 정해요!")
+    render_creature_guide()
     action_cols = st.columns([1, 1, 4])
     with action_cols[0]:
         if st.button("생물 조립 보기", use_container_width=True):
@@ -575,25 +608,67 @@ st.markdown(
     """
     <style>
     .stApp {
-        background-color: #e8f7f0;
-        background-image: linear-gradient(#cce9dc 1px, transparent 1px),
-                          linear-gradient(90deg, #cce9dc 1px, transparent 1px);
-        background-size: 28px 28px;
+        color: #effcff;
+        background-color: #062d43;
+        background-image:
+            radial-gradient(ellipse at 12% 18%, #1c7890a8 0, transparent 30%),
+            radial-gradient(ellipse at 84% 38%, #12698080 0, transparent 28%),
+            radial-gradient(circle at 9% 76%, #a9efff55 0 3px, transparent 4px),
+            radial-gradient(circle at 91% 68%, #a9efff50 0 4px, transparent 5px),
+            radial-gradient(circle at 73% 12%, #a9efff45 0 2px, transparent 3px),
+            linear-gradient(155deg, #0b4560 0%, #062d43 48%, #041f38 100%);
+        background-attachment: fixed;
     }
     .block-container { max-width: 1120px; padding-top: 1.5rem; padding-bottom: 3rem; }
-    .hero {
-        padding: 1.7rem 2rem; border-radius: 26px; background: #fffefa;
-        border: 2px solid #cde9dd; margin-bottom: 1rem;
-        box-shadow: 0 8px 24px #43765c12;
+    [data-testid="stAppViewContainer"] { background: transparent; }
+    h1, h2, h3, h4, p, label, [data-testid="stCaptionContainer"] {
+        color: #effcff;
     }
-    .hero h1 { color: #174f46; font-size: 2.2rem; margin: .2rem 0 .45rem; }
-    .hero p { color: #42675e; font-size: 1.1rem; margin: 0; }
-    .eyebrow { color: #408b78; font-weight: 800; letter-spacing: .04em; }
+    [data-testid="stCaptionContainer"] { color: #c4e7ed; }
+    .hero {
+        padding: 1.8rem 2rem; border-radius: 28px;
+        background:
+            radial-gradient(circle at 91% 30%, #a6f5eb3d 0 5px, transparent 6px),
+            radial-gradient(circle at 86% 65%, #a6f5eb30 0 10px, transparent 11px),
+            linear-gradient(120deg, #0e7181, #0b4564 65%, #113a64);
+        border: 2px solid #55b8bb; margin-bottom: 1rem;
+        box-shadow: 0 12px 34px #00182570;
+    }
+    .hero h1 { color: #f0fffb; font-size: 2.2rem; margin: .2rem 0 .45rem; }
+    .hero p { color: #d7f8f2; font-size: 1.1rem; margin: 0; }
+    .eyebrow {
+        display: inline-block; color: #063e4c; background: #a7f2dc;
+        border-radius: 999px; padding: 5px 12px; font-weight: 800;
+        letter-spacing: .04em;
+    }
     [data-testid="stButton"] button {
         min-height: 3rem; border-radius: 14px; font-size: 1rem; font-weight: 700;
+        border: 1px solid #68cabb;
     }
     [data-testid="stVerticalBlockBorderWrapper"] {
-        background: #fffefa; border-radius: 22px; border-color: #cde9dd;
+        background: linear-gradient(145deg, #f3fffb, #dff7f2);
+        border-radius: 22px; border-color: #82d8c6;
+        box-shadow: 0 8px 22px #001c2b45;
+    }
+    [data-testid="stVerticalBlockBorderWrapper"] h1,
+    [data-testid="stVerticalBlockBorderWrapper"] h2,
+    [data-testid="stVerticalBlockBorderWrapper"] h3,
+    [data-testid="stVerticalBlockBorderWrapper"] h4,
+    [data-testid="stVerticalBlockBorderWrapper"] p,
+    [data-testid="stVerticalBlockBorderWrapper"] label,
+    [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stCaptionContainer"] {
+        color: #124a50;
+    }
+    [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stCaptionContainer"] {
+        color: #426b70;
+    }
+    [data-testid="stAlert"] p { color: #163f4b; }
+    [data-testid="stTextInput"] input,
+    [data-testid="stTextArea"] textarea,
+    [data-testid="stNumberInput"] input {
+        background-color: #f5fffc;
+        color: #123e4a;
+        border-radius: 10px;
     }
     </style>
     """,
