@@ -212,7 +212,7 @@ def render_progress() -> None:
         style = (
             "background:#c8fff0;color:#07574c;border:2px solid #6be0bc;"
             if index <= current
-            else "background:#0d4960;color:#d4f4f4;border:1px solid #28758a;"
+            else "background:#f4fffc;color:#39716d;border:1px solid #c5e9df;"
         )
         with column:
             st.markdown(
@@ -221,6 +221,16 @@ def render_progress() -> None:
                 unsafe_allow_html=True,
             )
     st.markdown("")
+
+
+def render_ocean_details() -> None:
+    st.markdown(
+        '<div class="ocean-details">'
+        '<span>🐠 물고기 관찰</span><span>🪸 산호 정원</span>'
+        '<span>🫧 떠오르는 기포</span><span>🐚 바닷속 탐사</span>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def render_creature_guide() -> None:
@@ -626,47 +636,56 @@ st.markdown(
     """
     <style>
     .stApp {
-        color: #effcff;
-        background-color: #062d43;
+        color: #174b52;
+        background-color: #eafaf5;
         background-image:
-            radial-gradient(ellipse at 12% 18%, #1c7890a8 0, transparent 30%),
-            radial-gradient(ellipse at 84% 38%, #12698080 0, transparent 28%),
-            radial-gradient(circle at 9% 76%, #a9efff55 0 3px, transparent 4px),
-            radial-gradient(circle at 91% 68%, #a9efff50 0 4px, transparent 5px),
-            radial-gradient(circle at 73% 12%, #a9efff45 0 2px, transparent 3px),
-            linear-gradient(155deg, #0b4560 0%, #062d43 48%, #041f38 100%);
+            radial-gradient(circle at 8% 17%, #ffffffb8 0 5px, transparent 6px),
+            radial-gradient(circle at 15% 23%, #ffffff90 0 3px, transparent 4px),
+            radial-gradient(circle at 88% 20%, #ffffffa8 0 6px, transparent 7px),
+            radial-gradient(circle at 94% 28%, #ffffff85 0 3px, transparent 4px),
+            radial-gradient(circle at 84% 78%, #ffffff90 0 4px, transparent 5px),
+            radial-gradient(ellipse at 0% 100%, #c1eee0 0, transparent 38%),
+            radial-gradient(ellipse at 100% 0%, #d2f3f5 0, transparent 36%),
+            linear-gradient(160deg, #f1fffb 0%, #e5f8f3 52%, #e6f4fb 100%);
         background-attachment: fixed;
     }
     .block-container { max-width: 1120px; padding-top: 1.5rem; padding-bottom: 3rem; }
     [data-testid="stAppViewContainer"] { background: transparent; }
     h1, h2, h3, h4, p, label, [data-testid="stCaptionContainer"] {
-        color: #effcff;
+        color: #174b52;
     }
-    [data-testid="stCaptionContainer"] { color: #c4e7ed; }
+    [data-testid="stCaptionContainer"] { color: #52777a; }
+    .ocean-details {
+        display:flex; justify-content:space-around; align-items:center; flex-wrap:wrap;
+        gap:8px; margin:4px 0 18px; padding:10px 16px;
+        color:#28646a; background:#ffffffb8; border:1px solid #ccece3;
+        border-radius:18px; box-shadow:0 4px 14px #4c9b8a12;
+        font-size:.95rem; font-weight:700;
+    }
     .hero {
         padding: 1.8rem 2rem; border-radius: 28px;
         background:
-            radial-gradient(circle at 91% 30%, #a6f5eb3d 0 5px, transparent 6px),
-            radial-gradient(circle at 86% 65%, #a6f5eb30 0 10px, transparent 11px),
-            linear-gradient(120deg, #0e7181, #0b4564 65%, #113a64);
-        border: 2px solid #55b8bb; margin-bottom: 1rem;
-        box-shadow: 0 12px 34px #00182570;
+            radial-gradient(circle at 91% 30%, #ffffffb8 0 5px, transparent 6px),
+            radial-gradient(circle at 86% 65%, #ffffff85 0 10px, transparent 11px),
+            linear-gradient(120deg, #d7f7eb, #d9f3f4 65%, #e2efff);
+        border: 2px solid #b9e8dc; margin-bottom: 1rem;
+        box-shadow: 0 8px 24px #488e7c1c;
     }
-    .hero h1 { color: #f0fffb; font-size: 2.2rem; margin: .2rem 0 .45rem; }
-    .hero p { color: #d7f8f2; font-size: 1.1rem; margin: 0; }
+    .hero h1 { color: #14515a; font-size: 2.2rem; margin: .2rem 0 .45rem; }
+    .hero p { color: #386c70; font-size: 1.1rem; margin: 0; }
     .eyebrow {
-        display: inline-block; color: #063e4c; background: #a7f2dc;
+        display: inline-block; color: #176253; background: #c2f3df;
         border-radius: 999px; padding: 5px 12px; font-weight: 800;
         letter-spacing: .04em;
     }
     [data-testid="stButton"] button {
         min-height: 3rem; border-radius: 14px; font-size: 1rem; font-weight: 700;
-        border: 1px solid #68cabb;
+        border: 1px solid #8ccfc0;
     }
     [data-testid="stVerticalBlockBorderWrapper"] {
-        background: linear-gradient(145deg, #f3fffb, #dff7f2);
-        border-radius: 22px; border-color: #82d8c6;
-        box-shadow: 0 8px 22px #001c2b45;
+        background: linear-gradient(145deg, #ffffff, #effbf7);
+        border-radius: 22px; border-color: #c3e9de;
+        box-shadow: 0 6px 18px #3a7d6a16;
     }
     [data-testid="stVerticalBlockBorderWrapper"] h1,
     [data-testid="stVerticalBlockBorderWrapper"] h2,
@@ -678,9 +697,9 @@ st.markdown(
         color: #124a50;
     }
     [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stCaptionContainer"] {
-        color: #426b70;
+        color: #52777a;
     }
-    [data-testid="stAlert"] p { color: #163f4b; }
+    [data-testid="stAlert"] p { color: #234f58; }
     [data-testid="stTextInput"] input,
     [data-testid="stTextArea"] textarea,
     [data-testid="stNumberInput"] input {
@@ -695,6 +714,7 @@ st.markdown(
 
 initialize_state()
 render_progress()
+render_ocean_details()
 
 if st.session_state.habitat is None:
     render_habitat_selection()
