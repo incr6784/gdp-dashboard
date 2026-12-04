@@ -10,7 +10,7 @@ st.set_page_config(
 )
 
 PI = 3
-RADII = [2, 4, 6, 8, 10]
+RADII = list(range(2, 21, 2))
 SHAPES = {"원": "circle", "반원": "semicircle", "1/4원": "quarter"}
 SHAPE_LABELS = {value: key for key, value in SHAPES.items()}
 COLORS = {
@@ -338,7 +338,7 @@ def render_problem_page() -> None:
         with selection_cols[0]:
             shape_label = st.selectbox("만들 도형", list(SHAPES), key="selected_shape")
         with selection_cols[1]:
-            radius = st.selectbox("반지름", RADII, format_func=lambda value: f"{value} cm", key="selected_radius")
+            radius = st.selectbox("반지름", RADII, key="selected_radius")
         with selection_cols[2]:
             st.markdown("#### 도형 미리보기")
             st.caption("아래 그림은 그림판과 같은 비율이에요. 테두리를 살펴보세요.")
@@ -384,7 +384,6 @@ def render_problem_page() -> None:
     shape_label = question["shape_label"]
     radius = question["radius"]
     measure = question["measure"]
-    unit = "cm" if measure == "둘레" else "cm²"
     preview = {
         "shape": question["shape"],
         "radius": radius,
@@ -396,7 +395,7 @@ def render_problem_page() -> None:
     problem_cols = st.columns([1, 1.5])
     with problem_cols[0]:
         st.markdown("#### 이번 부품")
-        st.markdown(f"**{radius} cm 반지름의 {shape_label}**")
+        st.markdown(f"**반지름 {radius}인 {shape_label}**")
         st.iframe(
             f'<style>html,body{{margin:0;background:transparent}}</style>'
             f'<svg width="100%" viewBox="0 0 600 360" xmlns="http://www.w3.org/2000/svg">'
@@ -409,7 +408,7 @@ def render_problem_page() -> None:
     with problem_cols[1]:
         st.subheader(f"{measure}를 구해 부품을 얻어요")
         st.markdown(
-            f"원주율은 **3**이에요. 반지름이 **{radius} cm**인 "
+            f"원주율은 **3**이에요. 반지름이 **{radius}**인 "
             f"**{shape_label}**의 **{measure}**는 얼마일까요?"
         )
         if measure == "둘레":
@@ -417,17 +416,13 @@ def render_problem_page() -> None:
         else:
             st.caption("넓이는 도형 안쪽의 크기예요.")
         with st.form(f"answer_form_{question['id']}"):
-            input_cols = st.columns([5, 1])
-            with input_cols[0]:
-                answer = st.number_input(
-                    "정답 (숫자만 입력)",
-                    min_value=0,
-                    step=1,
-                    value=0,
-                    key=f"answer_{question['id']}",
-                )
-            with input_cols[1]:
-                st.markdown(f"<div style='padding-top:35px;font-size:1.2rem;font-weight:700'>{unit}</div>", unsafe_allow_html=True)
+            answer = st.number_input(
+                "정답 (숫자만 입력)",
+                min_value=0,
+                step=1,
+                value=0,
+                key=f"answer_{question['id']}",
+            )
             submitted = st.form_submit_button("답 확인하기", type="primary", use_container_width=True)
         if submitted and not question["solved"]:
             correct_answer = shape_measure(radius, question["shape"], measure)
@@ -439,7 +434,7 @@ def render_problem_page() -> None:
                 st.session_state.hint = ""
                 st.session_state.feedback = (
                     f"정답이에요! {shape_formula(radius, question['shape'], measure)} "
-                    f"= {format_number(correct_answer)} {unit}. 부품을 얻었어요!"
+                    f"= {format_number(correct_answer)}. 부품을 얻었어요!"
                 )
                 st.rerun()
             else:
@@ -500,7 +495,7 @@ def render_board_page() -> None:
             list(part_by_id),
             format_func=lambda part_id: (
                 f"{SHAPE_LABELS[part_by_id[part_id]['shape']]} · "
-                f"반지름 {part_by_id[part_id]['radius']} cm"
+                f"반지름 {part_by_id[part_id]['radius']}"
             ),
             key="available_part_id",
         )
@@ -523,7 +518,7 @@ def render_board_page() -> None:
             list(placed_by_id),
             format_func=lambda part_id: (
                 f"{SHAPE_LABELS[placed_by_id[part_id]['shape']]} · "
-                f"반지름 {placed_by_id[part_id]['radius']} cm"
+                f"반지름 {placed_by_id[part_id]['radius']}"
             ),
             key="edit_part_id",
         )
