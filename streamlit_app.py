@@ -423,7 +423,7 @@ def sync_creature_canvas_event(canvas_event: dict, placed_parts: list[dict]) -> 
 
     st.session_state.edit_part_ids = valid_selected_ids
     st.session_state.last_canvas_event_id = event_id
-    return False
+    return True
 
 
 def update_selected_pieces_color() -> None:
