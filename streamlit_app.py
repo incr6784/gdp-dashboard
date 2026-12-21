@@ -172,7 +172,7 @@ def make_boundary_highlight_svg(item: dict) -> str:
         return ""
     return (
         f'<g transform="rotate({item.get("rotation", 0)} {cx:g} {cy:g})" '
-        'fill="none" stroke-width="8" stroke-linecap="round">'
+        'fill="none" stroke-width="2.67" stroke-linecap="round">'
         f'{paths}</g>'
     )
 
