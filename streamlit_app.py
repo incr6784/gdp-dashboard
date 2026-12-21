@@ -144,6 +144,33 @@ def make_shape_svg(item: dict) -> str:
     return f'<g transform="rotate({rotation} {cx:g} {cy:g})">{body}</g>'
 
 
+def make_boundary_highlight_svg(item: dict) -> str:
+    cx = item["x"] / 100 * 600
+    cy = 360 - item["y"] / 100 * 360
+    radius = item["radius"] * 5
+    shape = item["shape"]
+    if shape == "semicircle":
+        paths = (
+            f'<path d="M {cx-radius:g} {cy:g} A {radius:g} {radius:g} 0 0 0 '
+            f'{cx+radius:g} {cy:g}" stroke="#f97316"/>'
+            f'<path d="M {cx-radius:g} {cy:g} H {cx+radius:g}" stroke="#2563eb"/>'
+        )
+    elif shape == "quarter":
+        paths = (
+            f'<path d="M {cx:g} {cy-radius:g} A {radius:g} {radius:g} 0 0 1 '
+            f'{cx+radius:g} {cy:g}" stroke="#f97316"/>'
+            f'<path d="M {cx:g} {cy:g} V {cy-radius:g} M {cx:g} {cy:g} '
+            f'H {cx+radius:g}" stroke="#2563eb"/>'
+        )
+    else:
+        return ""
+    return (
+        f'<g transform="rotate({item.get("rotation", 0)} {cx:g} {cy:g})" '
+        'fill="none" stroke-width="8" stroke-linecap="round">'
+        f'{paths}</g>'
+    )
+
+
 def drawing_svg(items: list[dict], habitat: str | None = None) -> str:
     if habitat is None:
         backdrop = (
@@ -499,11 +526,19 @@ def render_problem_page() -> None:
             f'<style>html,body{{margin:0;background:transparent}}</style>'
             f'<svg width="100%" viewBox="0 0 600 360" xmlns="http://www.w3.org/2000/svg">'
             f'<rect width="600" height="360" rx="22" fill="#effbf5"/>'
-            f'{make_shape_svg(preview)}</svg>',
+            f'{make_shape_svg(preview)}{make_boundary_highlight_svg(preview)}</svg>',
             width="stretch",
             height=230,
             alt="문제에 나온 도형",
         )
+        if question["shape"] in {"semicircle", "quarter"}:
+            straight_edge_label = "지름" if question["shape"] == "semicircle" else "반지름(곧은 변)"
+            st.markdown(
+                '<div style="display:flex;gap:18px;flex-wrap:wrap;font-weight:700">'
+                '<span style="color:#f97316">━ 호</span>'
+                f'<span style="color:#2563eb">━ {straight_edge_label}</span></div>',
+                unsafe_allow_html=True,
+            )
     with problem_cols[1]:
         st.subheader(f"{measure}를 구해 부품을 얻어요")
         st.markdown(
