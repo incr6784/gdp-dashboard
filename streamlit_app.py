@@ -381,7 +381,7 @@ def make_canvas_drawing(pieces: list[dict], selected_id: str | None) -> dict:
                 "strokeLineJoin": "round",
                 "opacity": 0.92,
                 "angle": piece["rotation"],
-                "selectable": True,
+                "selectable": selected,
                 "hasControls": False,
                 "hasBorders": False,
                 "lockScalingX": True,
@@ -630,7 +630,10 @@ def render_board_page() -> None:
     if placed_parts and st.session_state.edit_part_id not in {piece["id"] for piece in placed_parts}:
         st.session_state.edit_part_id = placed_parts[0]["id"]
     st.markdown(f"**부품 보관함:** {len(available_parts)}개 남음 · **그림판:** {len(placed_parts)}개 배치")
-    st.caption("그림판에서 부품을 드래그해 대략 옮긴 다음, 아래 슬라이더로 위치를 미세 조정해 보세요.")
+    st.caption(
+        "먼저 ‘편집할 도형’에서 부품을 선택한 뒤, 그림판에서 드래그해 대략 옮기고 "
+        "아래 슬라이더로 위치를 미세 조정해 보세요."
+    )
     canvas_sync_pending = st.session_state.canvas_sync_pending
     canvas_result = st_canvas(
         background_color=habitat["background"],
