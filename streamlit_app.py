@@ -364,29 +364,7 @@ def make_canvas_drawing(pieces: list[dict], selected_id: str | None) -> dict:
         center_x = piece["x"] / 100 * 600
         center_y = 360 - piece["y"] / 100 * 360
         points = canvas_polygon_points(piece)
-        if piece["id"] == selected_id:
-            objects.append(
-                {
-                    "type": "polygon",
-                    "version": "4.4.0",
-                    "originX": "left",
-                    "originY": "top",
-                    "left": center_x - radius,
-                    "top": center_y - radius,
-                    "width": radius * 2,
-                    "height": radius * 2,
-                    "fill": "rgba(0,0,0,0)",
-                    "stroke": "#f4c95d",
-                    "strokeWidth": 5,
-                    "strokeLineJoin": "round",
-                    "opacity": 0.7,
-                    "selectable": False,
-                    "evented": False,
-                    "hasControls": False,
-                    "hasBorders": False,
-                    "points": points,
-                }
-            )
+        selected = piece["id"] == selected_id
         objects.append(
             {
                 "type": "polygon",
@@ -398,8 +376,8 @@ def make_canvas_drawing(pieces: list[dict], selected_id: str | None) -> dict:
                 "width": radius * 2,
                 "height": radius * 2,
                 "fill": COLORS[piece["color"]],
-                "stroke": "#ffffff",
-                "strokeWidth": 3,
+                "stroke": "#e0bd69" if selected else "#ffffff",
+                "strokeWidth": 4 if selected else 3,
                 "strokeLineJoin": "round",
                 "opacity": 0.92,
                 "angle": piece["rotation"],
@@ -416,9 +394,7 @@ def make_canvas_drawing(pieces: list[dict], selected_id: str | None) -> dict:
 
 
 def sync_canvas_to_pieces(canvas_data: dict, pieces: list[dict]) -> None:
-    objects = [
-        shape for shape in canvas_data.get("objects", []) if shape.get("selectable", True)
-    ]
+    objects = canvas_data.get("objects", [])
     if len(objects) != len(pieces):
         st.warning("그림판의 부품 정보를 확인하지 못했어요. 부품을 다시 선택해 주세요.")
         return
