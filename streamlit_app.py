@@ -339,20 +339,52 @@ def place_piece(piece: dict) -> None:
     st.session_state.edit_part_ids = [piece["id"]]
 
 
-def sync_creature_canvas_event(canvas_event: dict, placed_parts: list[dict]) -> None:
+def sync_creature_canvas_event(canvas_event: dict, placed_parts: list[dict]) -> bool:
     event_id = canvas_event.get("event_id")
     if not isinstance(event_id, str) or not event_id:
         st.warning("그림판 이벤트를 확인하지 못했어요. 다시 선택하거나 이동해 주세요.")
-        return
+        return False
     if event_id == st.session_state.last_canvas_event_id:
-        return
+        return False
 
     action = canvas_event.get("action")
     selected_ids = canvas_event.get("selected_ids")
-    if action not in {"selection", "move"} or not isinstance(selected_ids, list):
+    if action not in {"selection", "move", "place"} or not isinstance(selected_ids, list):
         st.warning("그림판에서 선택 정보를 확인하지 못했어요.")
         st.session_state.last_canvas_event_id = event_id
-        return
+        return False
+
+    if action == "place":
+        piece_id = canvas_event.get("piece_id")
+        x = canvas_event.get("x")
+        y = canvas_event.get("y")
+        available_by_id = {
+            piece["id"]: piece for piece in st.session_state.parts if not piece["placed"]
+        }
+        if (
+            not isinstance(piece_id, str)
+            or piece_id not in available_by_id
+            or selected_ids != [piece_id]
+            or isinstance(x, bool)
+            or isinstance(y, bool)
+            or not isinstance(x, (int, float))
+            or not isinstance(y, (int, float))
+            or not math.isfinite(x)
+            or not math.isfinite(y)
+        ):
+            st.warning("보관함 부품을 그림판에 배치하지 못했어요. 다시 끌어놓아 주세요.")
+            st.session_state.last_canvas_event_id = event_id
+            return False
+
+        piece = available_by_id[piece_id]
+        piece["x"] = round(max(5, min(95, x)))
+        piece["y"] = round(max(5, min(95, y)))
+        piece["placed"] = True
+        st.session_state.edit_part_ids = [piece_id]
+        st.session_state[f"edit_x_{piece_id}"] = piece["x"]
+        st.session_state[f"edit_y_{piece_id}"] = piece["y"]
+        st.session_state.last_canvas_event_id = event_id
+        return True
 
     placed_by_id = {piece["id"]: piece for piece in placed_parts}
     valid_selected_ids = [
@@ -365,12 +397,12 @@ def sync_creature_canvas_event(canvas_event: dict, placed_parts: list[dict]) -> 
         if not isinstance(position_updates, list) or len(position_updates) != len(placed_parts):
             st.warning("그림판의 위치 정보를 확인하지 못했어요.")
             st.session_state.last_canvas_event_id = event_id
-            return
+            return False
         for update in position_updates:
             if not isinstance(update, dict) or update.get("id") not in placed_by_id:
                 st.warning("그림판의 부품 정보를 확인하지 못했어요.")
                 st.session_state.last_canvas_event_id = event_id
-                return
+                return False
             x = update.get("x")
             y = update.get("y")
             if (
@@ -381,7 +413,7 @@ def sync_creature_canvas_event(canvas_event: dict, placed_parts: list[dict]) -> 
             ):
                 st.warning("그림판에서 받은 위치 값이 올바르지 않아요.")
                 st.session_state.last_canvas_event_id = event_id
-                return
+                return False
         for update in position_updates:
             piece = placed_by_id[update["id"]]
             piece["x"] = round(max(5, min(95, update["x"])))
@@ -391,6 +423,7 @@ def sync_creature_canvas_event(canvas_event: dict, placed_parts: list[dict]) -> 
 
     st.session_state.edit_part_ids = valid_selected_ids
     st.session_state.last_canvas_event_id = event_id
+    return False
 
 
 def update_selected_pieces_color() -> None:
@@ -603,8 +636,8 @@ def render_board_page() -> None:
     st.session_state.edit_part_ids = selected_ids
     st.markdown(f"**부품 보관함:** {len(available_parts)}개 남음 · **그림판:** {len(placed_parts)}개 배치")
     st.caption(
-        "캔버스의 빈 곳에서 드래그해 여러 도형을 선택하세요. 선택한 도형 중 하나를 드래그하면 "
-        "함께 이동합니다. Shift+클릭으로 도형을 선택에 추가하거나 제외할 수도 있어요."
+        "그림판 아래 보관함의 부품을 끌어놓아 배치하세요. 캔버스의 빈 곳에서 드래그해 여러 도형을 "
+        "선택하고, 선택한 도형 중 하나를 드래그하면 함께 이동합니다. Shift+클릭으로 선택을 조정할 수 있어요."
     )
     canvas_result = creature_canvas_component(
         background_svg=drawing_svg([], habitat_name),
@@ -613,22 +646,37 @@ def render_board_page() -> None:
                 "id": piece["id"],
                 "shape": piece["shape"],
                 "radius": piece["radius"],
-                "color": piece["color"],
+                "color": COLORS[piece["color"]],
                 "x": piece["x"],
                 "y": piece["y"],
                 "rotation": piece["rotation"],
             }
             for piece in placed_parts
         ],
+        available_parts=[
+            {
+                "id": piece["id"],
+                "shape": piece["shape"],
+                "shape_label": SHAPE_LABELS[piece["shape"]],
+                "radius": piece["radius"],
+                "color": COLORS[piece["color"]],
+            }
+            for piece in available_parts
+        ],
         selected_ids=selected_ids,
         key="creature_canvas",
     )
     if isinstance(canvas_result, dict):
-        sync_creature_canvas_event(canvas_result, placed_parts)
+        if sync_creature_canvas_event(canvas_result, placed_parts):
+            st.rerun()
+        available_parts = [piece for piece in st.session_state.parts if not piece["placed"]]
+        placed_parts = [piece for piece in st.session_state.parts if piece["placed"]]
+        placed_by_id = {piece["id"]: piece for piece in placed_parts}
     selected_ids = st.session_state.edit_part_ids or []
 
     if available_parts:
-        st.markdown("#### 얻은 부품 놓기")
+        st.markdown("#### 보관함에서 부품 선택해 놓기")
+        st.caption("드래그 대신 아래 목록에서 부품을 골라 버튼으로 배치할 수도 있어요.")
         part_by_id = {piece["id"]: piece for piece in available_parts}
         selected_part_id = st.selectbox(
             "그림판에 놓을 부품",
@@ -647,7 +695,6 @@ def render_board_page() -> None:
     else:
         st.caption("남은 부품이 없어요. 배치한 도형을 삭제하면 보관함으로 돌아와요.")
 
-    placed_parts = [piece for piece in st.session_state.parts if piece["placed"]]
     if placed_parts:
         st.markdown("#### 도형 고르기 · 움직이기 · 꾸미기")
         selected_colors = {placed_by_id[part_id]["color"] for part_id in selected_ids}

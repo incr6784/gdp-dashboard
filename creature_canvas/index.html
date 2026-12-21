@@ -16,12 +16,17 @@
         position: relative;
         width: 100%;
         max-width: 600px;
-        aspect-ratio: 5 / 3;
         overflow: hidden;
         border: 1px solid #9bc9bd;
         border-radius: 22px;
         touch-action: none;
         user-select: none;
+      }
+
+      #canvas-area {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 5 / 3;
       }
 
       #background,
@@ -37,6 +42,49 @@
         touch-action: none;
       }
 
+      #placement-preview {
+        pointer-events: none;
+      }
+
+      #inventory {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        min-height: 48px;
+        padding: 10px 12px;
+        border-top: 1px solid #c6e4dc;
+        background: #f5fffc;
+        color: #52777a;
+        font-size: 13px;
+      }
+
+      .inventory-piece {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 42px;
+        padding: 3px 9px;
+        border: 1px solid #9bc9bd;
+        border-radius: 12px;
+        background: #ffffff;
+        color: #174b52;
+        cursor: grab;
+        touch-action: none;
+        font: inherit;
+      }
+
+      .inventory-piece:active {
+        cursor: grabbing;
+        background: #e7fbf3;
+      }
+
+      .inventory-icon {
+        width: 38px;
+        height: 34px;
+        overflow: visible;
+      }
+
       #lasso {
         display: none;
         fill: #00d9ff30;
@@ -49,11 +97,15 @@
   </head>
   <body>
     <div id="frame">
-      <div id="background"></div>
-      <svg id="canvas" viewBox="0 0 600 360" aria-label="생물 조립 그림판">
-        <g id="parts"></g>
-        <rect id="lasso"></rect>
-      </svg>
+      <div id="canvas-area">
+        <div id="background"></div>
+        <svg id="canvas" viewBox="0 0 600 360" aria-label="생물 조립 그림판">
+          <g id="parts"></g>
+          <g id="placement-preview"></g>
+          <rect id="lasso"></rect>
+        </svg>
+      </div>
+      <div id="inventory" aria-label="배치할 수 있는 부품"></div>
     </div>
     <script>
       (() => {
@@ -62,8 +114,11 @@
         const background = document.getElementById("background");
         const canvas = document.getElementById("canvas");
         const partsLayer = document.getElementById("parts");
+        const previewLayer = document.getElementById("placement-preview");
         const lasso = document.getElementById("lasso");
+        const inventory = document.getElementById("inventory");
         let parts = [];
+        let availableParts = [];
         let selectedIds = new Set();
         let interaction = null;
         let eventSequence = 0;
@@ -75,7 +130,7 @@
           );
         }
 
-        function sendValue(action) {
+        function sendValue(action, details = {}) {
           eventSequence += 1;
           send("streamlit:setComponentValue", {
             dataType: "json",
@@ -84,6 +139,7 @@
               action,
               selected_ids: [...selectedIds],
               parts: parts.map(({ id, x, y }) => ({ id, x, y })),
+              ...details,
             },
           });
         }
@@ -112,8 +168,45 @@
           return shape;
         }
 
+        function renderInventory() {
+          inventory.replaceChildren();
+          if (!availableParts.length) {
+            inventory.textContent = "보관함이 비었어요.";
+            return;
+          }
+
+          for (const piece of availableParts) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "inventory-piece";
+            button.dataset.inventoryId = piece.id;
+            button.title = `${piece.shape_label} · 반지름 ${piece.radius}`;
+            button.setAttribute("aria-label", `${button.title} 부품을 그림판에 끌어놓기`);
+
+            const icon = document.createElementNS(svgNamespace, "svg");
+            icon.setAttribute("viewBox", "0 0 38 34");
+            icon.setAttribute("class", "inventory-icon");
+            const shape = createShape(
+              piece,
+              19,
+              17,
+              Math.min(12, piece.radius * 1.5)
+            );
+            shape.setAttribute("fill", piece.color);
+            shape.setAttribute("stroke", "#ffffff");
+            shape.setAttribute("stroke-width", "2");
+            icon.appendChild(shape);
+
+            const label = document.createElement("span");
+            label.textContent = `${piece.shape_label} · r${piece.radius}`;
+            button.append(icon, label);
+            inventory.appendChild(button);
+          }
+        }
+
         function draw() {
           partsLayer.replaceChildren();
+          previewLayer.replaceChildren();
           for (const piece of parts) {
             const centerX = (piece.x / 100) * 600;
             const centerY = 360 - (piece.y / 100) * 360;
@@ -157,11 +250,15 @@
 
         function updateFromArgs(args) {
           parts = (args.parts || []).map((piece) => ({ ...piece }));
+          availableParts = (args.available_parts || []).map((piece) => ({
+            ...piece,
+          }));
           selectedIds = new Set(
             (args.selected_ids || []).filter((id) =>
               parts.some((piece) => piece.id === id)
             )
           );
+          renderInventory();
           background.innerHTML = args.background_svg || "";
           const backgroundSvg = background.querySelector("svg");
           if (backgroundSvg) {
@@ -195,9 +292,46 @@
           return Math.max(minimum, Math.min(maximum, requestedDelta));
         }
 
+        function showPlacementPreview(piece, point) {
+          const x = Math.max(5, Math.min(95, (point.x / 600) * 100));
+          const y = Math.max(5, Math.min(95, 100 - (point.y / 360) * 100));
+          const centerX = (x / 100) * 600;
+          const centerY = 360 - (y / 100) * 360;
+          const shape = createShape(piece, centerX, centerY, piece.radius * 5);
+          shape.setAttribute("fill", piece.color);
+          shape.setAttribute("fill-opacity", "0.55");
+          shape.setAttribute("stroke", "#073b4c");
+          shape.setAttribute("stroke-width", "3");
+          previewLayer.replaceChildren(shape);
+        }
+
+        function isCanvasPoint(point) {
+          return point.x >= 0 && point.x <= 600 && point.y >= 0 && point.y <= 360;
+        }
+
         function handlePointerDown(event) {
           if (event.button !== 0) return;
           const point = pointFromEvent(event);
+          const inventoryTarget =
+            event.target instanceof Element
+              ? event.target.closest("[data-inventory-id]")
+              : null;
+
+          if (inventoryTarget) {
+            const piece = availableParts.find(
+              (item) => item.id === inventoryTarget.dataset.inventoryId
+            );
+            if (!piece) return;
+            interaction = { kind: "place", piece };
+            event.preventDefault();
+            frame.setPointerCapture(event.pointerId);
+            if (isCanvasPoint(point)) {
+              showPlacementPreview(piece, point);
+            }
+            return;
+          }
+
+          if (!canvas.contains(event.target)) return;
           const target =
             event.target instanceof Element
               ? event.target.closest("[data-part-id]")
@@ -244,13 +378,22 @@
           }
 
           event.preventDefault();
-          canvas.setPointerCapture(event.pointerId);
+          frame.setPointerCapture(event.pointerId);
           draw();
         }
 
         function handlePointerMove(event) {
           if (!interaction) return;
           const point = pointFromEvent(event);
+
+          if (interaction.kind === "place") {
+            if (isCanvasPoint(point)) {
+              showPlacementPreview(interaction.piece, point);
+            } else {
+              previewLayer.replaceChildren();
+            }
+            return;
+          }
 
           if (interaction.kind === "lasso") {
             const x = Math.min(point.x, interaction.start.x);
@@ -295,6 +438,22 @@
           const currentInteraction = interaction;
           interaction = null;
 
+          if (currentInteraction.kind === "place") {
+            previewLayer.replaceChildren();
+            const point = pointFromEvent(event);
+            if (isCanvasPoint(point)) {
+              const x = Math.max(5, Math.min(95, (point.x / 600) * 100));
+              const y = Math.max(5, Math.min(95, 100 - (point.y / 360) * 100));
+              selectedIds = new Set([currentInteraction.piece.id]);
+              sendValue("place", {
+                piece_id: currentInteraction.piece.id,
+                x,
+                y,
+              });
+            }
+            return;
+          }
+
           if (currentInteraction.kind === "lasso") {
             const point = pointFromEvent(event);
             const left = Math.min(point.x, currentInteraction.start.x);
@@ -326,10 +485,17 @@
           sendValue(currentInteraction.moved ? "move" : "selection");
         }
 
-        canvas.addEventListener("pointerdown", handlePointerDown);
-        canvas.addEventListener("pointermove", handlePointerMove);
-        canvas.addEventListener("pointerup", handlePointerUp);
-        canvas.addEventListener("pointercancel", handlePointerUp);
+        function handlePointerCancel() {
+          interaction = null;
+          lasso.style.display = "none";
+          previewLayer.replaceChildren();
+          draw();
+        }
+
+        frame.addEventListener("pointerdown", handlePointerDown);
+        frame.addEventListener("pointermove", handlePointerMove);
+        frame.addEventListener("pointerup", handlePointerUp);
+        frame.addEventListener("pointercancel", handlePointerCancel);
         document.addEventListener("keydown", (event) => {
           if (event.key === "Escape" && selectedIds.size) {
             selectedIds.clear();
