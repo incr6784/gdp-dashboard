@@ -122,14 +122,18 @@ def format_number(value: float) -> str:
     return str(int(number)) if number.is_integer() else f"{number:g}"
 
 
-def make_shape_svg(item: dict) -> str:
+def make_shape_svg(item: dict, show_outline: bool = True) -> str:
     cx = item["x"] / 100 * 600
     cy = 360 - item["y"] / 100 * 360
     radius = item["radius"] * 5
     color = COLORS[item["color"]]
     shape = item["shape"]
     rotation = item.get("rotation", 0)
-    common = 'stroke="#ffffff" stroke-width="3" stroke-linejoin="round"'
+    common = (
+        'stroke="#ffffff" stroke-width="3" stroke-linejoin="round"'
+        if show_outline
+        else 'stroke="none"'
+    )
 
     if shape == "circle":
         body = (
@@ -213,7 +217,7 @@ def drawing_svg(items: list[dict], habitat: str | None = None) -> str:
             '<circle cx="450" cy="112" r="5" fill="#ffffff" opacity=".5"/>'
         )
 
-    shapes = "".join(make_shape_svg(item) for item in items)
+    shapes = "".join(make_shape_svg(item, show_outline=False) for item in items)
     return (
         '<svg width="100%" viewBox="0 0 600 360" role="img" '
         'aria-label="원으로 만든 바다 생물 그림판" xmlns="http://www.w3.org/2000/svg">'
@@ -375,8 +379,8 @@ def make_canvas_drawing(pieces: list[dict], selected_id: str | None) -> dict:
                 "width": radius * 2,
                 "height": radius * 2,
                 "fill": COLORS[piece["color"]],
-                "stroke": "#ffb703" if selected else "#ffffff",
-                "strokeWidth": 6 if selected else 3,
+                "stroke": "#ffb703" if selected else "transparent",
+                "strokeWidth": 6 if selected else 0,
                 "strokeLineJoin": "round",
                 "opacity": 0.92,
                 "angle": piece["rotation"],
