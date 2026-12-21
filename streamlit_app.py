@@ -804,7 +804,7 @@ st.markdown(
             linear-gradient(160deg, #f1fffb 0%, #e5f8f3 52%, #e6f4fb 100%);
         background-attachment: fixed;
     }
-    .block-container { max-width: 1120px; padding-top: 1.5rem; padding-bottom: 3rem; }
+    .block-container { max-width: 1120px; padding-top: 2.5rem; padding-bottom: 3rem; }
     [data-testid="stAppViewContainer"] { background: transparent; }
     h1, h2, h3, h4, p, label, [data-testid="stCaptionContainer"] {
         color: #174b52;
