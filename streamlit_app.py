@@ -520,7 +520,7 @@ def render_problem_page() -> None:
     measure = question["measure"]
     preview = {
         "shape": question["shape"],
-        "radius": radius,
+        "radius": radius * 2,
         "color": "파랑",
         "x": 50,
         "y": 50,
@@ -532,8 +532,8 @@ def render_problem_page() -> None:
         st.markdown(f"**반지름 {radius}인 {shape_label}**")
         st.iframe(
             f'<style>html,body{{margin:0;background:transparent}}</style>'
-            f'<svg width="100%" viewBox="0 0 600 360" xmlns="http://www.w3.org/2000/svg">'
-            f'<rect width="600" height="360" rx="22" fill="#effbf5"/>'
+            f'<svg width="100%" viewBox="0 -40 600 440" xmlns="http://www.w3.org/2000/svg">'
+            f'<rect y="-40" width="600" height="440" rx="22" fill="#effbf5"/>'
             f'{make_shape_svg(preview)}{make_boundary_highlight_svg(preview)}</svg>',
             width="stretch",
             height=230,
