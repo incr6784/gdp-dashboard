@@ -12,11 +12,11 @@
 1. 필요한 패키지를 설치합니다.
 
    ```
-   $ pip install -r requirements.txt
+   $ python -m pip install -r requirements.txt
    ```
 
 2. 앱을 실행합니다.
 
    ```
-   $ streamlit run streamlit_app.py
+   $ python -m streamlit run streamlit_app.py
    ```

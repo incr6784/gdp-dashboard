@@ -1,6 +1,7 @@
 import math
 
 import streamlit as st
+from streamlit_drawable_canvas import st_canvas
 
 
 st.set_page_config(
@@ -80,6 +81,7 @@ def initialize_state() -> None:
         "reveal_habitat": False,
         "reflection": "",
         "edit_part_id": None,
+        "canvas_sync_pending": False,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -295,6 +297,103 @@ def place_piece(piece: dict) -> None:
     piece["x"] = 25 + (placed_count * 17) % 55
     piece["y"] = 28 + (placed_count * 19) % 48
     piece["placed"] = True
+    st.session_state.canvas_sync_pending = True
+
+
+def canvas_polygon_points(piece: dict) -> list[dict[str, float]]:
+    radius = piece["radius"] * 5
+    if piece["shape"] == "circle":
+        angles = [2 * math.pi * index / 40 for index in range(40)]
+        return [
+            {"x": radius + radius * math.cos(angle), "y": radius + radius * math.sin(angle)}
+            for angle in angles
+        ]
+    if piece["shape"] == "semicircle":
+        angles = [math.pi - math.pi * index / 20 for index in range(21)]
+        return [
+            {"x": radius + radius * math.cos(angle), "y": radius - radius * math.sin(angle)}
+            for angle in angles
+        ]
+    angles = [-math.pi / 2 + math.pi / 2 * index / 20 for index in range(21)]
+    return (
+        [{"x": radius, "y": radius}, {"x": radius, "y": 0}]
+        + [
+            {"x": radius + radius * math.cos(angle), "y": radius + radius * math.sin(angle)}
+            for angle in angles[1:]
+        ]
+    )
+
+
+def make_canvas_drawing(pieces: list[dict], selected_id: str | None) -> dict:
+    objects = []
+    for piece in pieces:
+        radius = piece["radius"] * 5
+        center_x = piece["x"] / 100 * 600
+        center_y = 360 - piece["y"] / 100 * 360
+        selected = piece["id"] == selected_id
+        objects.append(
+            {
+                "type": "polygon",
+                "version": "4.4.0",
+                "originX": "left",
+                "originY": "top",
+                "left": center_x - radius,
+                "top": center_y - radius,
+                "width": radius * 2,
+                "height": radius * 2,
+                "fill": COLORS[piece["color"]],
+                "stroke": "#ffb703" if selected else "#ffffff",
+                "strokeWidth": 6 if selected else 3,
+                "strokeLineJoin": "round",
+                "opacity": 0.92,
+                "angle": piece["rotation"],
+                "selectable": True,
+                "hasControls": False,
+                "lockScalingX": True,
+                "lockScalingY": True,
+                "lockRotation": True,
+                "points": canvas_polygon_points(piece),
+            }
+        )
+    return {"version": "4.4.0", "objects": objects}
+
+
+def sync_canvas_to_pieces(canvas_data: dict, pieces: list[dict]) -> None:
+    objects = canvas_data.get("objects", [])
+    if len(objects) != len(pieces):
+        st.warning("그림판의 부품 정보를 확인하지 못했어요. 부품을 다시 선택해 주세요.")
+        return
+
+    color_names = {color.lower(): name for name, color in COLORS.items()}
+    changed_ids = []
+    for piece, shape in zip(pieces, objects):
+        radius = piece["radius"] * 5
+        width = float(shape.get("width", radius * 2)) * float(shape.get("scaleX", 1))
+        height = float(shape.get("height", radius * 2)) * float(shape.get("scaleY", 1))
+        center_x = float(shape.get("left", 0)) + width / 2
+        center_y = float(shape.get("top", 0)) + height / 2
+        x = round(max(5, min(95, center_x / 600 * 100)))
+        y = round(max(5, min(95, 100 - center_y / 360 * 100)))
+        rotation = round(float(shape.get("angle", 0)) / 15) * 15 % 360
+        color = str(shape.get("fill", "")).lower()
+        color_name = color_names.get(color, piece["color"])
+        if (x, y, rotation, color_name) != (
+            piece["x"],
+            piece["y"],
+            piece["rotation"],
+            piece["color"],
+        ):
+            changed_ids.append(piece["id"])
+        piece["x"] = x
+        piece["y"] = y
+        piece["rotation"] = rotation
+        piece["color"] = color_name
+        st.session_state[f"edit_x_{piece['id']}"] = piece["x"]
+        st.session_state[f"edit_y_{piece['id']}"] = piece["y"]
+        st.session_state[f"edit_rotation_{piece['id']}"] = piece["rotation"]
+        st.session_state[f"edit_color_{piece['id']}"] = piece["color"]
+    if changed_ids:
+        st.session_state.edit_part_id = changed_ids[-1]
 
 
 def update_piece_color(piece_id: str) -> None:
@@ -302,6 +401,7 @@ def update_piece_color(piece_id: str) -> None:
     for part in st.session_state.parts:
         if part["id"] == piece_id:
             part["color"] = selected_color
+            st.session_state.canvas_sync_pending = True
             return
 
 
@@ -310,6 +410,7 @@ def update_piece_value(piece_id: str, field: str) -> None:
     for part in st.session_state.parts:
         if part["id"] == piece_id:
             part[field] = value
+            st.session_state.canvas_sync_pending = True
             return
 
 
@@ -482,8 +583,25 @@ def render_board_page() -> None:
 
     available_parts = [piece for piece in st.session_state.parts if not piece["placed"]]
     placed_parts = [piece for piece in st.session_state.parts if piece["placed"]]
+    if placed_parts and st.session_state.edit_part_id not in {piece["id"] for piece in placed_parts}:
+        st.session_state.edit_part_id = placed_parts[0]["id"]
     st.markdown(f"**부품 보관함:** {len(available_parts)}개 남음 · **그림판:** {len(placed_parts)}개 배치")
-    show_drawing(placed_parts, habitat_name)
+    st.caption("그림판에서 부품을 드래그해 대략 옮긴 다음, 아래 슬라이더로 위치를 미세 조정해 보세요.")
+    canvas_sync_pending = st.session_state.canvas_sync_pending
+    canvas_result = st_canvas(
+        background_color=habitat["background"],
+        height=360,
+        width=600,
+        drawing_mode="transform",
+        initial_drawing=make_canvas_drawing(placed_parts, st.session_state.edit_part_id),
+        update_streamlit=True,
+        display_toolbar=False,
+        key="creature_canvas",
+    )
+    if canvas_sync_pending:
+        st.session_state.canvas_sync_pending = False
+    elif canvas_result.json_data is not None:
+        sync_canvas_to_pieces(canvas_result.json_data, placed_parts)
 
     if available_parts:
         st.markdown("#### 얻은 부품 놓기")
@@ -509,8 +627,6 @@ def render_board_page() -> None:
     if placed_parts:
         st.markdown("#### 도형 고르기 · 움직이기 · 꾸미기")
         placed_by_id = {piece["id"]: piece for piece in placed_parts}
-        if st.session_state.edit_part_id not in placed_by_id:
-            st.session_state.edit_part_id = placed_parts[0]["id"]
         selected_id = st.selectbox(
             "편집할 도형",
             list(placed_by_id),
@@ -572,6 +688,7 @@ def render_board_page() -> None:
             )
         if st.button("선택한 도형 삭제하고 보관함에 돌려놓기"):
             piece["placed"] = False
+            st.session_state.canvas_sync_pending = True
             st.rerun()
     else:
         st.caption("도형을 놓은 뒤 위치와 회전, 색을 바꿀 수 있어요.")
@@ -588,6 +705,8 @@ def render_board_page() -> None:
 
 
 def render_finish_page() -> None:
+    habitat = HABITATS[st.session_state.habitat]
+    st.info(f"**설계 미션:** {habitat['mission']}")
     if not st.session_state.published:
         st.subheader("생물에게 이름과 특별한 특징을 지어 주세요")
         st.caption("특징 설명은 정답을 맞히는 문제가 아니에요. 여러분의 생각을 들려주세요.")
@@ -616,7 +735,6 @@ def render_finish_page() -> None:
             st.session_state.reveal_habitat = True
             st.rerun()
     else:
-        habitat = HABITATS[st.session_state.habitat]
         st.success(f"이름: **{st.session_state.animal_name}** · 서식지: **{st.session_state.habitat}**")
         st.markdown(f"**몸의 특징:** {st.session_state.animal_feature}")
         st.caption(habitat["mission"])
