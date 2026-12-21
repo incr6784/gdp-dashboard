@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        font-family: sans-serif;
+      }
+
+      #frame {
+        position: relative;
+        width: 100%;
+        max-width: 600px;
+        aspect-ratio: 5 / 3;
+        overflow: hidden;
+        border: 1px solid #9bc9bd;
+        border-radius: 22px;
+        touch-action: none;
+        user-select: none;
+      }
+
+      #background,
+      #canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      #canvas {
+        overflow: visible;
+        touch-action: none;
+      }
+
+      #lasso {
+        display: none;
+        fill: #00d9ff30;
+        stroke: #007f9e;
+        stroke-width: 2;
+        stroke-dasharray: 7 5;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="frame">
+      <div id="background"></div>
+      <svg id="canvas" viewBox="0 0 600 360" aria-label="생물 조립 그림판">
+        <g id="parts"></g>
+        <rect id="lasso"></rect>
+      </svg>
+    </div>
+    <script>
+      (() => {
+        const svgNamespace = "http://www.w3.org/2000/svg";
+        const frame = document.getElementById("frame");
+        const background = document.getElementById("background");
+        const canvas = document.getElementById("canvas");
+        const partsLayer = document.getElementById("parts");
+        const lasso = document.getElementById("lasso");
+        let parts = [];
+        let selectedIds = new Set();
+        let interaction = null;
+        let eventSequence = 0;
+
+        function send(type, values = {}) {
+          window.parent.postMessage(
+            { isStreamlitMessage: true, type, ...values },
+            "*"
+          );
+        }
+
+        function sendValue(action) {
+          eventSequence += 1;
+          send("streamlit:setComponentValue", {
+            dataType: "json",
+            value: {
+              event_id: `${Date.now()}-${eventSequence}`,
+              action,
+              selected_ids: [...selectedIds],
+              parts: parts.map(({ id, x, y }) => ({ id, x, y })),
+            },
+          });
+        }
+
+        function createShape(piece, centerX, centerY, radius) {
+          let shape;
+          if (piece.shape === "circle") {
+            shape = document.createElementNS(svgNamespace, "circle");
+            shape.setAttribute("cx", centerX);
+            shape.setAttribute("cy", centerY);
+            shape.setAttribute("r", radius);
+          } else {
+            shape = document.createElementNS(svgNamespace, "path");
+            if (piece.shape === "semicircle") {
+              shape.setAttribute(
+                "d",
+                `M ${centerX - radius} ${centerY} A ${radius} ${radius} 0 0 0 ${centerX + radius} ${centerY} Z`
+              );
+            } else {
+              shape.setAttribute(
+                "d",
+                `M ${centerX} ${centerY} L ${centerX} ${centerY - radius} A ${radius} ${radius} 0 0 1 ${centerX + radius} ${centerY} Z`
+              );
+            }
+          }
+          return shape;
+        }
+
+        function draw() {
+          partsLayer.replaceChildren();
+          for (const piece of parts) {
+            const centerX = (piece.x / 100) * 600;
+            const centerY = 360 - (piece.y / 100) * 360;
+            const radius = piece.radius * 5;
+            const selected = selectedIds.has(piece.id);
+            const group = document.createElementNS(svgNamespace, "g");
+            group.dataset.partId = piece.id;
+            group.setAttribute(
+              "transform",
+              `rotate(${piece.rotation} ${centerX} ${centerY})`
+            );
+
+            if (selected) {
+              const outerOutline = createShape(piece, centerX, centerY, radius);
+              outerOutline.setAttribute("fill", "none");
+              outerOutline.setAttribute("stroke", "#073b4c");
+              outerOutline.setAttribute("stroke-width", "9");
+              outerOutline.setAttribute("stroke-linejoin", "round");
+              group.appendChild(outerOutline);
+            }
+
+            const body = createShape(piece, centerX, centerY, radius);
+            body.setAttribute("fill", piece.color);
+            body.setAttribute("fill-opacity", "0.92");
+            body.setAttribute("stroke", "#ffffff");
+            body.setAttribute("stroke-width", "3");
+            body.setAttribute("stroke-linejoin", "round");
+            group.appendChild(body);
+
+            if (selected) {
+              const selectionOutline = createShape(piece, centerX, centerY, radius);
+              selectionOutline.setAttribute("fill", "none");
+              selectionOutline.setAttribute("stroke", "#fff200");
+              selectionOutline.setAttribute("stroke-width", "4");
+              selectionOutline.setAttribute("stroke-linejoin", "round");
+              group.appendChild(selectionOutline);
+            }
+            partsLayer.appendChild(group);
+          }
+        }
+
+        function updateFromArgs(args) {
+          parts = (args.parts || []).map((piece) => ({ ...piece }));
+          selectedIds = new Set(
+            (args.selected_ids || []).filter((id) =>
+              parts.some((piece) => piece.id === id)
+            )
+          );
+          background.innerHTML = args.background_svg || "";
+          const backgroundSvg = background.querySelector("svg");
+          if (backgroundSvg) {
+            backgroundSvg.setAttribute("width", "100%");
+            backgroundSvg.setAttribute("height", "100%");
+            backgroundSvg.setAttribute("preserveAspectRatio", "none");
+          }
+          draw();
+          send("streamlit:setFrameHeight", {
+            height: Math.ceil(frame.getBoundingClientRect().height) + 2,
+          });
+        }
+
+        function pointFromEvent(event) {
+          const point = canvas.createSVGPoint();
+          point.x = event.clientX;
+          point.y = event.clientY;
+          const matrix = canvas.getScreenCTM();
+          if (!matrix) return { x: 0, y: 0 };
+          const localPoint = point.matrixTransform(matrix.inverse());
+          return { x: localPoint.x, y: localPoint.y };
+        }
+
+        function clampedDelta(ids, origins, axis, requestedDelta) {
+          const minimum = Math.max(
+            ...ids.map((id) => 5 - origins.get(id)[axis])
+          );
+          const maximum = Math.min(
+            ...ids.map((id) => 95 - origins.get(id)[axis])
+          );
+          return Math.max(minimum, Math.min(maximum, requestedDelta));
+        }
+
+        function handlePointerDown(event) {
+          if (event.button !== 0) return;
+          const point = pointFromEvent(event);
+          const target =
+            event.target instanceof Element
+              ? event.target.closest("[data-part-id]")
+              : null;
+
+          if (target) {
+            const id = target.dataset.partId;
+            if (event.shiftKey) {
+              if (selectedIds.has(id)) {
+                selectedIds.delete(id);
+                interaction = { kind: "selection" };
+              } else {
+                selectedIds.add(id);
+              }
+            } else if (!selectedIds.has(id)) {
+              selectedIds = new Set([id]);
+            }
+
+            if (!interaction) {
+              const ids = [...selectedIds];
+              interaction = {
+                kind: "move",
+                start: point,
+                origins: new Map(
+                  parts
+                    .filter((piece) => selectedIds.has(piece.id))
+                    .map((piece) => [piece.id, { x: piece.x, y: piece.y }])
+                ),
+                moved: false,
+              };
+              interaction.ids = ids;
+            }
+          } else {
+            interaction = {
+              kind: "lasso",
+              start: point,
+              additive: event.shiftKey,
+            };
+            lasso.setAttribute("x", point.x);
+            lasso.setAttribute("y", point.y);
+            lasso.setAttribute("width", 0);
+            lasso.setAttribute("height", 0);
+            lasso.style.display = "block";
+          }
+
+          event.preventDefault();
+          canvas.setPointerCapture(event.pointerId);
+          draw();
+        }
+
+        function handlePointerMove(event) {
+          if (!interaction) return;
+          const point = pointFromEvent(event);
+
+          if (interaction.kind === "lasso") {
+            const x = Math.min(point.x, interaction.start.x);
+            const y = Math.min(point.y, interaction.start.y);
+            lasso.setAttribute("x", x);
+            lasso.setAttribute("y", y);
+            lasso.setAttribute("width", Math.abs(point.x - interaction.start.x));
+            lasso.setAttribute("height", Math.abs(point.y - interaction.start.y));
+            return;
+          }
+
+          if (interaction.kind === "move") {
+            const deltaX = clampedDelta(
+              interaction.ids,
+              interaction.origins,
+              "x",
+              ((point.x - interaction.start.x) / 600) * 100
+            );
+            const deltaY = clampedDelta(
+              interaction.ids,
+              interaction.origins,
+              "y",
+              (-(point.y - interaction.start.y) / 360) * 100
+            );
+            for (const piece of parts) {
+              const origin = interaction.origins.get(piece.id);
+              if (origin) {
+                piece.x = Math.round(origin.x + deltaX);
+                piece.y = Math.round(origin.y + deltaY);
+              }
+            }
+            interaction.moved =
+              interaction.moved ||
+              Math.abs(point.x - interaction.start.x) > 1 ||
+              Math.abs(point.y - interaction.start.y) > 1;
+            draw();
+          }
+        }
+
+        function handlePointerUp(event) {
+          if (!interaction) return;
+          const currentInteraction = interaction;
+          interaction = null;
+
+          if (currentInteraction.kind === "lasso") {
+            const point = pointFromEvent(event);
+            const left = Math.min(point.x, currentInteraction.start.x);
+            const right = Math.max(point.x, currentInteraction.start.x);
+            const top = Math.min(point.y, currentInteraction.start.y);
+            const bottom = Math.max(point.y, currentInteraction.start.y);
+            const containedIds = parts
+              .filter((piece) => {
+                const centerX = (piece.x / 100) * 600;
+                const centerY = 360 - (piece.y / 100) * 360;
+                return (
+                  centerX >= left &&
+                  centerX <= right &&
+                  centerY >= top &&
+                  centerY <= bottom
+                );
+              })
+              .map((piece) => piece.id);
+            selectedIds = currentInteraction.additive
+              ? new Set([...selectedIds, ...containedIds])
+              : new Set(containedIds);
+            lasso.style.display = "none";
+            draw();
+            sendValue("selection");
+            return;
+          }
+
+          draw();
+          sendValue(currentInteraction.moved ? "move" : "selection");
+        }
+
+        canvas.addEventListener("pointerdown", handlePointerDown);
+        canvas.addEventListener("pointermove", handlePointerMove);
+        canvas.addEventListener("pointerup", handlePointerUp);
+        canvas.addEventListener("pointercancel", handlePointerUp);
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && selectedIds.size) {
+            selectedIds.clear();
+            draw();
+            sendValue("selection");
+          }
+        });
+        window.addEventListener("message", (event) => {
+          if (event.data && event.data.type === "streamlit:render") {
+            updateFromArgs(event.data.args || {});
+          }
+        });
+        window.addEventListener("resize", () => {
+          send("streamlit:setFrameHeight", {
+            height: Math.ceil(frame.getBoundingClientRect().height) + 2,
+          });
+        });
+
+        send("streamlit:componentReady", { apiVersion: 1 });
+      })();
+    </script>
+  </body>
+</html>
