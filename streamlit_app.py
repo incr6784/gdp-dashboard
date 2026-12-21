@@ -88,6 +88,12 @@ def initialize_state() -> None:
             st.session_state[key] = value
 
 
+def clear_active_question() -> None:
+    st.session_state.active_question = None
+    st.session_state.hint = ""
+    st.session_state.feedback = ""
+
+
 def shape_measure(radius: int, shape: str, measure: str) -> float:
     """Return area or the full boundary length using pi = 3."""
     if measure == "넓이":
@@ -449,10 +455,12 @@ def render_problem_page() -> None:
     action_cols = st.columns([1, 1, 4])
     with action_cols[0]:
         if st.button("생물 조립 보기", use_container_width=True):
+            clear_active_question()
             st.session_state.page = "board"
             st.rerun()
     with action_cols[1]:
         if st.button("서식지 다시 선택", use_container_width=True):
+            clear_active_question()
             st.session_state.habitat = None
             st.session_state.page = "habitat"
             st.rerun()
@@ -588,6 +596,7 @@ def render_problem_page() -> None:
             with result_cols[0]:
                 if st.button("그림판에 놓기", type="primary", use_container_width=True):
                     place_piece(earned_piece)
+                    clear_active_question()
                     st.session_state.page = "board"
                     st.rerun()
             with result_cols[1]:
@@ -605,15 +614,13 @@ def render_board_page() -> None:
     nav_cols = st.columns([1, 1, 3])
     with nav_cols[0]:
         if st.button("부품 선택·문제 풀이", use_container_width=True):
+            clear_active_question()
             st.session_state.page = "problem"
-            if st.session_state.active_question and st.session_state.active_question["solved"]:
-                st.session_state.active_question = None
             st.rerun()
     with nav_cols[1]:
         if st.button("부품 더 얻기", type="primary", use_container_width=True):
+            clear_active_question()
             st.session_state.page = "problem"
-            if st.session_state.active_question and st.session_state.active_question["solved"]:
-                st.session_state.active_question = None
             st.rerun()
 
     available_parts = [piece for piece in st.session_state.parts if not piece["placed"]]
