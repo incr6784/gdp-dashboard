@@ -357,12 +357,35 @@ def canvas_polygon_points(piece: dict) -> list[dict[str, float]]:
     )
 
 
-def make_canvas_drawing(pieces: list[dict]) -> dict:
+def make_canvas_drawing(pieces: list[dict], selected_id: str | None) -> dict:
     objects = []
     for piece in pieces:
         radius = piece["radius"] * 5
         center_x = piece["x"] / 100 * 600
         center_y = 360 - piece["y"] / 100 * 360
+        points = canvas_polygon_points(piece)
+        if piece["id"] == selected_id:
+            objects.append(
+                {
+                    "type": "polygon",
+                    "version": "4.4.0",
+                    "originX": "left",
+                    "originY": "top",
+                    "left": center_x - radius,
+                    "top": center_y - radius,
+                    "width": radius * 2,
+                    "height": radius * 2,
+                    "fill": "rgba(0,0,0,0)",
+                    "stroke": "#ffb703",
+                    "strokeWidth": 9,
+                    "strokeLineJoin": "round",
+                    "selectable": False,
+                    "evented": False,
+                    "hasControls": False,
+                    "hasBorders": False,
+                    "points": points,
+                }
+            )
         objects.append(
             {
                 "type": "polygon",
@@ -385,14 +408,16 @@ def make_canvas_drawing(pieces: list[dict]) -> dict:
                 "lockScalingX": True,
                 "lockScalingY": True,
                 "lockRotation": True,
-                "points": canvas_polygon_points(piece),
+                "points": points,
             }
         )
     return {"version": "4.4.0", "objects": objects}
 
 
 def sync_canvas_to_pieces(canvas_data: dict, pieces: list[dict]) -> None:
-    objects = canvas_data.get("objects", [])
+    objects = [
+        shape for shape in canvas_data.get("objects", []) if shape.get("selectable", True)
+    ]
     if len(objects) != len(pieces):
         st.warning("그림판의 부품 정보를 확인하지 못했어요. 부품을 다시 선택해 주세요.")
         return
@@ -635,7 +660,7 @@ def render_board_page() -> None:
         height=360,
         width=600,
         drawing_mode="transform",
-        initial_drawing=make_canvas_drawing(placed_parts),
+        initial_drawing=make_canvas_drawing(placed_parts, st.session_state.edit_part_id),
         update_streamlit=True,
         display_toolbar=False,
         key="creature_canvas",
